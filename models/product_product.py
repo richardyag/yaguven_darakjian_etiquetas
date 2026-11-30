@@ -568,6 +568,27 @@ class ProductProduct(models.Model):
             vals[ptav.attribute_id.name] = ptav.name
         return vals
 
+    def _get_category_config_slots(self):
+        """The cell mapping from this category's OWN `yag.tag.line` setup, or None.
+
+        Unlike `_get_family_slots()` below, this never falls back to the hardcoded
+        FAMILY_SLOTS map: it answers one question only -- did somebody configure this
+        branch of the category tree, yes or no. `_get_label_cells()` needs that answer
+        on its own, because a configured category prints the eight cells completely
+        differently (empty unless its own setup fills them) from one that has none
+        (the jewellery defaults, untouched).
+        """
+        self.ensure_one()
+        if not self.categ_id:
+            return None
+        _origen, config = self.categ_id._yag_tag_config()
+        if not config:
+            return None
+        slots = {}
+        for line in config.sorted("sequence").filtered("cell_id"):
+            slots.setdefault(line.cell_id.code, []).append(line.attribute_id.name)
+        return slots or None
+
     def _get_family_slots(self):
         """The cell mapping this piece's family uses, or None to keep the jewellery one.
 
@@ -582,15 +603,11 @@ class ProductProduct(models.Model):
         can go.
         """
         self.ensure_one()
+        slots = self._get_category_config_slots()
+        if slots:
+            return slots
         if not self.categ_id:
             return None
-        _origen, config = self.categ_id._yag_tag_config()
-        if config:
-            slots = {}
-            for line in config.sorted("sequence").filtered("cell_id"):
-                slots.setdefault(line.cell_id.code, []).append(line.attribute_id.name)
-            if slots:
-                return slots
         path = self.categ_id.complete_name or ""
         for token, family in FAMILY_BY_CATEGORY.items():
             if token in path:
@@ -621,6 +638,7 @@ class ProductProduct(models.Model):
     def _label_tabla_html(self, cells):
         """The tab, told for the piece in hand rather than in jewellery captions."""
         self.ensure_one()
+        category_slots = self._get_category_config_slots()
         slots = self._get_family_slots() or {}
         overrides = self.product_tmpl_id._yag_tag_overrides()
         attr_map = self._get_attribute_map()
@@ -638,6 +656,11 @@ class ProductProduct(models.Model):
                 lee = "%s &mdash; set on this model" % lee
             elif candidatos:
                 lee = next((a for a in candidatos if attr_map.get(a)), candidatos[0])
+            elif category_slots is not None:
+                # This category has its own tag setup and chose not to use this cell:
+                # say so plainly instead of naming a jewellery attribute (Color,
+                # Karatage, Diamond Origin...) that this family never asked for.
+                lee = "not used in this category"
             else:
                 lee = DEFECTO_ATTR.get(clave, "")
             if valor:
@@ -647,12 +670,14 @@ class ProductProduct(models.Model):
                     "<td style='padding:2px 0;font-weight:600'>%s</td></tr>"
                     % (titulo, lee, valor))
             else:
+                prints = ("not used in this category" if lee == "not used in this category"
+                          else "empty &mdash; %s not loaded" % (lee or "no attribute"))
                 filas.append(
                     "<tr><td style='padding:2px 12px 2px 0;color:#aaa'>%s</td>"
                     "<td style='padding:2px 12px 2px 0;color:#aaa'>%s</td>"
                     "<td style='padding:2px 0;color:#aaa;font-style:italic'>"
-                    "empty &mdash; %s not loaded</td></tr>"
-                    % (titulo, lee or "&mdash;", lee or "no attribute"))
+                    "%s</td></tr>"
+                    % (titulo, lee or "&mdash;", prints))
         return ("<table style='width:100%'><tr>"
                 "<th style='text-align:left;padding-bottom:4px'>Tag cell</th>"
                 "<th style='text-align:left;padding-bottom:4px'>Reads</th>"
@@ -668,35 +693,51 @@ class ProductProduct(models.Model):
         """
         self.ensure_one()
         attr_map = self._get_attribute_map()
-        specs = self._get_stone_specs(attr_map)
+        category_slots = self._get_category_config_slots()
 
-        # `Case Material` is the watch's way of saying Material. Same cause as
-        # `Case Diameter` above: the slot exists, the attribute is loaded, and the tag
-        # simply was not looking for that name.
-        metal = (attr_map.get("Material") or attr_map.get("Case Material")
-                 or attr_map.get("Primary Color", ""))
-        carat = specs.get("carat", "")
-        quantity = specs.get("quantity", "")
-        cells = {
-            "carat_qty": carat + ((" x%s" % quantity) if carat and quantity else ""),
-            "clarity": specs.get("clarity", ""),
-            "color": specs.get("color", ""),
-            "origin": (attr_map.get("Diamond Origin")
-                       or attr_map.get("Center Diamond Origin", "")),
-            "karatage": attr_map.get("Karatage", ""),
-            "metal": METAL_ABBR.get(metal, metal),
-            "measure": self._first_of(attr_map, MEASURE_ATTRS),
-            "clasp": self._first_of(attr_map, CLASP_ATTRS),
-        }
-        # The family, if it has its own slots, redefines what some cells hold. It is
-        # applied LAST and only where it finds a value, so a piece that does carry the
-        # jewellery datum keeps it: the family adds, it never blanks a cell that had
-        # something in it.
-        for cell, candidates in (self._get_family_slots() or {}).items():
-            value = self._first_of(attr_map, candidates)
-            if value:
-                cells[cell] = value
-        # The model's own overrides go LAST and, unlike the family, they are not
+        if category_slots:
+            # This category has its OWN tag setup: the eight cells start EMPTY and each
+            # one only ever shows what ITS configured attribute(s) carry. No jewellery
+            # default underneath, no metal abbreviation landing in a cell (C2F4, say)
+            # the category never asked for -- a cell the category did not configure, or
+            # configured but the attribute has no value, prints blank. Same rule the
+            # per-model overrides already followed; now the category setup follows it
+            # too instead of only ever ADDING on top of the jewellery cells below.
+            cells = {cell.code: "" for cell in self.env["yag.tag.cell"].search([])}
+            for cell, candidates in category_slots.items():
+                cells[cell] = self._first_of(attr_map, candidates)
+        else:
+            # No setup on this branch of the category tree: the original jewellery
+            # cells, untouched -- this is the "stays as it is" case.
+            specs = self._get_stone_specs(attr_map)
+
+            # `Case Material` is the watch's way of saying Material. Same cause as
+            # `Case Diameter` above: the slot exists, the attribute is loaded, and the
+            # tag simply was not looking for that name.
+            metal = (attr_map.get("Material") or attr_map.get("Case Material")
+                     or attr_map.get("Primary Color", ""))
+            carat = specs.get("carat", "")
+            quantity = specs.get("quantity", "")
+            cells = {
+                "carat_qty": carat + ((" x%s" % quantity) if carat and quantity else ""),
+                "clarity": specs.get("clarity", ""),
+                "color": specs.get("color", ""),
+                "origin": (attr_map.get("Diamond Origin")
+                           or attr_map.get("Center Diamond Origin", "")),
+                "karatage": attr_map.get("Karatage", ""),
+                "metal": METAL_ABBR.get(metal, metal),
+                "measure": self._first_of(attr_map, MEASURE_ATTRS),
+                "clasp": self._first_of(attr_map, CLASP_ATTRS),
+            }
+            # The hardcoded family fallback (FAMILY_BY_CATEGORY/FAMILY_SLOTS), if this
+            # branch has one, redefines what some cells hold. Applied LAST and only
+            # where it finds a value, so a piece that does carry the jewellery datum
+            # keeps it: this fallback adds, it never blanks a cell that had something.
+            for cell, candidates in (self._get_family_slots() or {}).items():
+                value = self._first_of(attr_map, candidates)
+                if value:
+                    cells[cell] = value
+        # The model's own overrides go LAST and, unlike the fallback above, they are not
         # conditional: what somebody chose for this cell is what comes out, and if that
         # attribute carries no value the cell prints EMPTY instead of falling back.
         # Falling back would be the worse behaviour by far -- the person changed the cell,
