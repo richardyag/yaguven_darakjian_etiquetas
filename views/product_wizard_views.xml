@@ -61,9 +61,6 @@
         <footer>
           <button name="action_crear" type="object" string="Create product"
                   class="btn-primary" invisible="modelo_existente_id"/>
-          <button name="action_agregar_a_existente" type="object"
-                  string="Add as a new version of the existing model"
-                  class="btn-primary" invisible="not modelo_existente_id"/>
           <button name="action_crear" type="object" string="Create a second model anyway"
                   class="btn-secondary" invisible="not modelo_existente_id"/>
           <button string="Cancel" class="btn-secondary" special="cancel"/>
