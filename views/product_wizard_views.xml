@@ -32,7 +32,17 @@
             <field name="type" widget="radio" options="{'horizontal': True}"/>
           </group>
           <group>
-            <field name="default_code" placeholder="e.g. WTCH.00086197"/>
+            <!-- Auto SKU (yaguven_darakjian_product_sku) always fills this before the
+                 wizard's own fallback below ever gets a chance to see it empty, so
+                 anything typed here is, in practice, silently discarded whenever that
+                 module is active (confirmed by Gabriel 2026-12-20). Readonly instead of
+                 removed: the field (and the wizard's own fallback write in
+                 action_crear/action_agregar_a_existente) stays a real safety net if
+                 Auto SKU is ever off or uninstalled - this only fixes the UI lying
+                 about it being editable. The label itself carries the explanation,
+                 since a readonly char field shows no placeholder when empty. -->
+            <field name="default_code" string="Internal reference (automatic SKU)"
+                   readonly="1" force_save="1"/>
             <field name="standard_price"/>
             <field name="list_price"/>
             <field name="is_storable" invisible="type != 'consu'"/>

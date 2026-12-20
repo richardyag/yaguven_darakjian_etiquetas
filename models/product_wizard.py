@@ -264,6 +264,10 @@ class YagProductWizard(models.TransientModel):
             "list_price": self.list_price,
             "standard_price": self.standard_price,
             "image_1920": self.image_1920,
+            # Requested 2026-11-23, confirmed still missing by Gabriel 2026-12-20: a
+            # piece loaded through the wizard was not findable in the POS until someone
+            # went and ticked this by hand on the template afterwards.
+            "available_in_pos": True,
             "attribute_line_ids": [(0, 0, {
                 "attribute_id": l.attribute_id.id,
                 "value_ids": [(6, 0, l.value_ids.ids)],

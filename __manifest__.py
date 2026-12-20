@@ -1,11 +1,11 @@
 {
     "name": "Darakjian - Zebra Tag Printing",
-    "version": "19.0.19.19.0",
+    "version": "19.0.19.20.0",
     "summary": "Print jewelry tags on Zebra printers straight from the browser",
     "category": "Inventory",
     "author": "Yaguven C.G.",
     "website": "https://github.com/Darakjian/yaguven_darakjian_etiquetas",
-    "depends": ["product", "stock", "purchase"],
+    "depends": ["product", "stock", "purchase", "sale"],
     "data": [
         "security/ir.model.access.csv",
         "data/tag_cells.xml",
@@ -13,6 +13,7 @@
         "views/product_wizard_views.xml",
         "views/guided_create_views.xml",
         "views/purchase_guided_views.xml",
+        "views/sale_guided_views.xml",
         "views/product_views.xml",
         "views/stock_lot_views.xml",
         "views/stock_picking_views.xml",

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+  <!-- Mirrors view_purchase_order_form_guided (purchase_guided_views.xml): the product
+       dropdown on a quotation line let a new product be born bare, skipping the guided
+       wizard entirely - no category, no attributes, no SKU, no tag setup (found by
+       Gabriel 2026-12-20). Unlike the purchase side, no guided-creation button is added
+       here - a sales quotation is not where a new piece belongs; load it through
+       Inventory first. -->
+  <record id="view_sale_order_form_guided" model="ir.ui.view">
+    <field name="name">sale.order.form.guided</field>
+    <field name="model">sale.order</field>
+    <field name="inherit_id" ref="sale.view_order_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//field[@name='order_line']/list/field[@name='product_id']"
+             position="attributes">
+        <attribute name="options">{'no_create': True, 'no_create_edit': True}</attribute>
+      </xpath>
+    </field>
+  </record>
+
+</odoo>
