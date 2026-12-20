@@ -12,7 +12,11 @@
     <field name="model">sale.order</field>
     <field name="inherit_id" ref="sale.view_order_form"/>
     <field name="arch" type="xml">
-      <xpath expr="//field[@name='order_line']/list/field[@name='product_id']"
+      <!-- Odoo 19's sale order line, unlike purchase's, is an inline FORM (widget
+           sol_o2m), not a plain list - confirmed by reading the real deployed view
+           (found 2026-12-20, after a first attempt copied purchase's /list/ xpath and
+           it matched nothing, which silently broke this module's own upgrade). -->
+      <xpath expr="//field[@name='order_line']//field[@name='product_id']"
              position="attributes">
         <attribute name="options">{'no_create': True, 'no_create_edit': True}</attribute>
       </xpath>
