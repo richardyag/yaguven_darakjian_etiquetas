@@ -19,6 +19,14 @@
       <xpath expr="//field[@name='order_line']//field[@name='product_id']"
              position="attributes">
         <attribute name="options">{'no_create': True, 'no_create_edit': True}</attribute>
+        <!-- The options above alone did not work (confirmed by Ricardo 2026-12-21:
+             "Create..." still appeared and still created a bare product). The native
+             field also carries widget="many2one_barcode" with its own can_create="True"
+             can_write="True" - a barcode-scanning widget deliberately built to let an
+             unrecognized scan create a product on the spot, which overrides the
+             options above. Forcing these two off as well is what actually closes it. -->
+        <attribute name="can_create">False</attribute>
+        <attribute name="can_write">False</attribute>
       </xpath>
     </field>
   </record>
